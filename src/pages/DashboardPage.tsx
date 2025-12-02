@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, Calendar, Clock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import AppLayout from "../components/layout/AppLayout";
 import Button from "../components/ui/Button";
 import {
@@ -10,69 +10,91 @@ import {
   CardHeader,
   CardTitle,
 } from "../components/ui/Card";
-import { useAuth } from "../contexts/AuthContext";
 import ContentHeader from "../components/layout/ContentHeader";
 import { ImagesPath } from "../utils/images";
+import axios from "axios";
 
 const DashboardPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const [stats, setStats] = useState({
-    totalInterviews: 24,
-    hoursSpent: 48,
-    skillsMastered: 12,
+
+  // DEFAULT INSTANT UI VALUES (no loading screen)
+  const [summary, setSummary] = useState({
+    interviewsCompleted: 0,
+    averagePercentage: 0,
+    improvement: 0,
+    lastInterviewSummary: "",
   });
 
-  const [upcomingInterviews, setUpcomingInterviews] = useState([
-    {
-      id: 1,
-      title: "React Performance",
-      date: "2024-05-10",
-      time: "10:00 AM",
-    },
-    {
-      id: 2,
-      title: "System Design",
-      date: "2024-05-12",
-      time: "02:00 PM",
-    },
-  ]);
+  const [aiTips, setAiTips] = useState<string[]>([]);
 
+  const token = localStorage.getItem("token");
+
+  // Fetch summary (runs instantly)
   useEffect(() => {
-    // This would fetch dashboard data from the API in a real app
-    // For now, we'll use the mock data
-  }, []);
+    const fetchDashboard = async () => {
+      try {
+        const res = await axios.get(
+          "http://localhost:5000/api/dashboard/summary",
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+
+        if (res.data?.summary) {
+          setSummary(res.data.summary);
+        }
+      } catch (err) {
+        console.error("Dashboard Load Error:", err);
+      }
+    };
+
+    fetchDashboard();
+  }, [token]);
+
+  // Fetch AI tips
+  useEffect(() => {
+    const fetchAITips = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/dashboard/ai-tips", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const data = await res.json();
+        if (data.success) setAiTips(data.tips || []);
+      } catch (err) {
+        console.error("AI Tips Error:", err);
+      }
+    };
+
+    fetchAITips();
+  }, [token]);
 
   const handleStartInterview = () => {
     navigate("/interview-setup");
   };
 
-  const formatDate = (dateString: string) => {
-    const options: Intl.DateTimeFormatOptions = {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    };
-    return new Date(dateString).toLocaleDateString("en-US", options);
-  };
-
-  let cardData = [
+  // CARD VALUES
+  const cardData = [
     {
-      title: "Total Interviews",
-      value: stats.totalInterviews,
+      title: "Interviews Completed",
+      value: summary.interviewsCompleted,
       icon: ImagesPath.usersIcon,
     },
     {
-      title: "Hours Practiced",
-      value: stats.hoursSpent,
+      title: "Average Score",
+      value: `${summary.averagePercentage}%`,
       icon: ImagesPath.clockIcon,
     },
     {
-      title: "Skills Mastered",
-      value: stats.skillsMastered,
+      title: "Improvement",
+      value:
+        summary.improvement >= 0
+          ? `+${summary.improvement}%`
+          : `${summary.improvement}%`,
       icon: ImagesPath.skillsIcon,
     },
   ];
+
   return (
     <AppLayout>
       <ContentHeader
@@ -90,9 +112,11 @@ const DashboardPage = () => {
         }
       />
 
+      {/* STATS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        {cardData.map((card) => (
+        {cardData.map((card, index) => (
           <motion.div
+            key={index}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
@@ -111,7 +135,7 @@ const DashboardPage = () => {
                   <img
                     src={card.icon}
                     alt={card.title}
-                    className="w-4 lg:w-[1.8vw] absolute top-4 right-4 lg:top-[0.8vw] lg:right-[1vw]"
+                    className="w-6 lg:w-[1.8vw] absolute top-4 right-4"
                   />
                 </div>
               </CardContent>
@@ -120,68 +144,61 @@ const DashboardPage = () => {
         ))}
       </div>
 
+      {/* LAST SUMMARY */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.3 }}
+        transition={{ duration: 0.4 }}
       >
-        <Card className="bg-[#671FC726] border-none relative rounded-xl lg:rounded-[1.5vw] p-4 lg:p-[2vw]">
+        <Card className="bg-[#671FC726] border-none rounded-xl lg:rounded-[1.5vw] p-5">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 justify-between lg:gap-[0.8vw] mb-2 lg:mb-[0.5vw]">
-              <div className="flex items-center gap-2 lg:gap-[0.8vw]">
-                <img
-                  src={ImagesPath.calendarIcon}
-                  alt="Calendar"
-                  className="w-4 lg:w-[1.3vw]"
-                />{" "}
-                <span className="font-size-24px font-poppins-bold text-white">
-                  Upcoming Interviews
-                </span>
-              </div>
-              <button className="font-size-20px font-poppins-regular text-[#671FC7] underline underline-offset-4">View All</button>
+            <CardTitle className="font-size-28px text-white">
+              Last Interview Summary
             </CardTitle>
           </CardHeader>
+
           <CardContent>
-            {upcomingInterviews.length > 0 ? (
-              <div className="flex flex-col gap-4 lg:gap-[2vw]">
-                {upcomingInterviews.map((interview) => (
-                  <button
-                    key={interview.id}
-                    className="p-4 lg:p-[1vw] rounded-lg lg:rounded-[1vw] bg-[#2F2F2F4D] border-none border-opacity-20 shadow-2xl"
-                  >
-                    <div className="flex justify-between items-center">
-                      <h4 className="font-size-20px font-poppins-medium text-white">
-                        {interview.title}
-                      </h4>
-                      {/* <span className="text-xs font-medium text-purple-300 bg-purple-800/40 px-2 py-1 rounded">
-                        Ready
-                      </span> */}
-                    </div>
-                    <div className="flex items-center mt-2 text-sm text-gray-400">
-                      <Calendar size={14} className="mr-1" />
-                      <span>{formatDate(interview.date)}</span>
-                      <span className="mx-2">•</span>
-                      <Clock size={14} className="mr-1" />
-                      <span>{interview.time}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
+            {summary.lastInterviewSummary ? (
+              <p className="text-gray-300 leading-relaxed font-size-20px">
+                {summary.lastInterviewSummary}
+              </p>
             ) : (
-              <div className="text-center py-6">
-                <p className="text-gray-400">No upcoming interviews</p>
-                <Button
-                  onClick={handleStartInterview}
-                  variant="outline"
-                  className="mt-4"
-                >
-                  Schedule an Interview
-                </Button>
-              </div>
+              <p className="text-gray-400">No interviews completed yet.</p>
             )}
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* AI TIPS */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="mt-8"
+      >
+        <Card className="bg-[#671FC726] border-none rounded-xl p-5 lg:p-[2vw]">
+          <CardHeader>
+            <CardTitle className="font-size-24px font-poppins-bold text-white">
+              AI Tips for Your Next Interview
+            </CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            {aiTips.length === 0 ? (
+              <p className="text-gray-400">No tips available yet. Complete an interview to receive AI tips.</p>
+            ) : (
+              <ul className="space-y-4 text-gray-300 font-size-18px leading-relaxed">
+                {aiTips.map((tip, idx) => (
+                  <li key={idx} className="bg-[#2F2F2F4D] p-4 rounded-lg">
+                    • {tip}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+
     </AppLayout>
   );
 };

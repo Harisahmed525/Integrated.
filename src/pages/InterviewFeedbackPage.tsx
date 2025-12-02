@@ -5,36 +5,43 @@ import Button from "../components/ui/Button";
 import { Card, CardContent } from "../components/ui/Card";
 import { ImagesPath } from "../utils/images";
 import { Star } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 const InterviewFeedbackPage = () => {
   const navigate = useNavigate();
-
-  const handleViewAnalytics = () => {
-    navigate("/performance");
-  };
+  const fetchedRef = useRef(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [scores, setScores] = useState<{
-    technicalAccuracy?: number;
-    completeness?: number;
-    conciseness?: number;
-    problemSolving?: number;
-    summary?: string;
-  }>({});
+
+  const [evaluation, setEvaluation] = useState<any>({
+    technicalAccuracy: 0,
+    completeness: 0,
+    conciseness: 0,
+    problemSolving: 0,
+    questions: [],
+    totalScore: 0,
+    overallPercentage: 0,
+    aiSummary: "",
+  });
 
   useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+
     const fetchEvaluation = async () => {
       const token = localStorage.getItem("token");
       const sessionId = localStorage.getItem("interviewSessionId");
+
       if (!sessionId) {
         setError("No interview session found.");
         return;
       }
+
       try {
         setLoading(true);
         setError(null);
+
         const res = await fetch("http://localhost:5000/api/interview/finish", {
           method: "POST",
           headers: {
@@ -50,13 +57,16 @@ const InterviewFeedbackPage = () => {
         }
 
         const data = await res.json();
-        // backend returns fields described in your snippet
-        setScores({
-          technicalAccuracy: data.technicalAccuracy,
-          completeness: data.completeness,
-          conciseness: data.conciseness,
-          problemSolving: data.problemSolving,
-          summary: data.summary || data.aiSummary || "",
+
+        setEvaluation({
+          technicalAccuracy: data.technicalAccuracy ?? 0,
+          completeness: data.completeness ?? 0,
+          conciseness: data.conciseness ?? 0,
+          problemSolving: data.problemSolving ?? 0,
+          questions: data.questions || [],
+          totalScore: data.totalScore || 0,
+          overallPercentage: data.overallPercentage || 0,
+          aiSummary: data.summary || data.aiSummary || "",
         });
       } catch (err: any) {
         setError(err?.message || "Failed to fetch evaluation");
@@ -68,83 +78,94 @@ const InterviewFeedbackPage = () => {
     fetchEvaluation();
   }, []);
 
+  const handleViewAnalytics = () => {
+    navigate("/performance");
+  };
+
   return (
     <AppLayout fixLayout>
-      <div className="w-full h-full flex items-center justify-center">
+      <div className="w-full min-h-screen flex justify-center py-10">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.5 }}
-          className="w-full h-full flex items-center justify-center"
+          className="w-full flex justify-center"
         >
-          <Card className="bg-[#671FC726] mx-auto max-w-[90%] lg:max-w-4xl xl:max-w-[50vw] w-full relative">
+          <Card className="bg-[#671FC726] mx-auto w-full max-w-[85vw] lg:max-w-[75vw] relative">
             <Star className="size-5 lg:size-[2vw] text-yellow-400 absolute top-4 right-4" />
+
             <CardContent className="pt-8 pb-8 text-center">
+
+              {/* TOP ICON */}
               <div className="flex justify-center mb-6">
                 <div className="w-20 h-20 lg:w-[6vw] lg:h-[6vw]">
                   <img
                     src={ImagesPath.trophyIcon}
-                    alt="ai"
+                    alt="trophy"
                     className="w-full h-full object-contain"
                   />
                 </div>
               </div>
 
-              <h2 className="font-size-40px font-poppins-bold mb-2">
-                Congratulations Haris!
+              <h2 className="font-size-40px font-poppins-bold mb-1">
+                Interview Complete!
               </h2>
-              <p className="font-size-22px font-poppins-regular text-[#939393] mb-8 lg:mb-[2vw] max-w-[80%] mx-auto">
-                You've successfully completed the technical interview
+              <p className="font-size-20px text-[#ccc] mb-6">
+                Here is a detailed breakdown of your interview performance.
               </p>
 
-              {loading && (
-                <p className="text-gray-300 mb-4">Evaluating your answers, please wait...</p>
-              )}
+              {loading && <p className="text-gray-300">Evaluating answers...</p>}
+              {error && <p className="text-red-400">{error}</p>}
 
-              {error && (
-                <p className="text-red-400 mb-4">{error}</p>
-              )}
-              <div className="items-center mx-auto mb-6 max-w-[80%] grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1 bg-[#2F2F2F4D] shadow-lg rounded-lg lg:rounded-[1vw] p-4 lg:p-[1vw] items-center justify-center">
-                  <p className="font-size-28px font-poppins-bold text-purple-400 leading-none">
-                    {scores.technicalAccuracy ?? "--"}%
-                  </p>
-                  <p className="font-size-16px font-poppins-regular text-[#939393] whitespace-nowrap">
-                    Technical Accuracy
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1 bg-[#2F2F2F4D] shadow-lg rounded-lg lg:rounded-[1vw] p-4 lg:p-[1vw] items-center justify-center">
-                  <p className="font-size-28px font-poppins-bold text-green-400 leading-none">
-                    {scores.completeness ?? "--"}%
-                  </p>
-                  <p className="font-size-16px font-poppins-regular text-[#939393]">
-                    Completeness
-                  </p>
-                </div>
+              {/* ===== GLOBAL SCORES (OLD SYSTEM STILL VALID) ===== */}
+              <div className="grid grid-cols-2 gap-4 max-w-[80%] mx-auto mb-8">
+                <ScoreBox
+                  value={evaluation.technicalAccuracy}
+                  label="Technical Accuracy"
+                  color="text-purple-400"
+                />
+                <ScoreBox
+                  value={evaluation.completeness}
+                  label="Completeness"
+                  color="text-green-400"
+                />
+                <ScoreBox
+                  value={evaluation.conciseness}
+                  label="Conciseness"
+                  color="text-yellow-400"
+                />
+                <ScoreBox
+                  value={evaluation.problemSolving}
+                  label="Problem Solving"
+                  color="text-blue-400"
+                />
               </div>
 
-              <div className="items-center mx-auto mb-6 max-w-[80%] grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1 bg-[#2F2F2F4D] shadow-lg rounded-lg lg:rounded-[1vw] p-4 lg:p-[1vw] items-center justify-center">
-                  <p className="font-size-28px font-poppins-bold text-yellow-400 leading-none">
-                    {scores.conciseness ?? "--"}%
-                  </p>
-                  <p className="font-size-16px font-poppins-regular text-[#939393] whitespace-nowrap">
-                    Conciseness
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1 bg-[#2F2F2F4D] shadow-lg rounded-lg lg:rounded-[1vw] p-4 lg:p-[1vw] items-center justify-center">
-                  <p className="font-size-28px font-poppins-bold text-blue-400 leading-none">
-                    {scores.problemSolving ?? "--"}%
-                  </p>
-                  <p className="font-size-16px font-poppins-regular text-[#939393]">
-                    Problem Solving
-                  </p>
-                </div>
+              {/* ===== TOTAL SCORE ===== */}
+              <div className="max-w-[80%] mx-auto bg-[#2F2F2F4D] p-4 rounded-xl mb-10">
+                <p className="font-size-32px font-poppins-bold text-purple-400">
+                  Total Marks: {evaluation.totalScore}
+                </p>
+                <p className="font-size-18px text-[#bbb]">
+                  Overall Percentage: {evaluation.overallPercentage}%
+                </p>
               </div>
 
+              {/* ===== PER-QUESTION FEEDBACK (COLLAPSIBLE) ===== */}
+              <div className="max-w-[85%] mx-auto text-left space-y-4 mb-10">
+                <h3 className="font-size-24px font-poppins-semibold mb-4">
+                  Question Feedback
+                </h3>
+
+                {evaluation.questions.map((q: any, index: number) => (
+                  <QuestionAccordion q={q} index={index} key={index} />
+                ))}
+              </div>
+
+              {/* ===== FINAL SUMMARY ===== */}
               <div className="max-w-[80%] mx-auto mb-6 text-left">
-                <h3 className="font-poppins-semibold mb-2">AI Summary</h3>
-                <p className="text-[#bdbdbd]">{scores.summary ?? "No summary available."}</p>
+                <h3 className="font-poppins-semibold mb-2">Final Summary</h3>
+                <p className="text-[#bdbdbd]">{evaluation.aiSummary}</p>
               </div>
 
               <Button
@@ -159,6 +180,54 @@ const InterviewFeedbackPage = () => {
         </motion.div>
       </div>
     </AppLayout>
+  );
+};
+
+/* -------- SCORE BOX COMPONENT -------- */
+const ScoreBox = ({
+  value,
+  label,
+  color,
+}: {
+  value: number;
+  label: string;
+  color: string;
+}) => (
+  <div className="flex flex-col gap-1 bg-[#2F2F2F4D] rounded-lg p-4 items-center">
+    <p className={`font-size-28px font-poppins-bold ${color}`}>{value}%</p>
+    <p className="font-size-14px text-[#939393] text-center">{label}</p>
+  </div>
+);
+
+const QuestionAccordion = ({ q, index }: any) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="bg-[#2F2F2F4D] p-4 rounded-lg border border-[#3a3a3a]">
+      {/* HEADER */}
+      <div
+        className="flex justify-between items-center cursor-pointer"
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <p className="text-purple-400 font-medium">
+          Q{index + 1}: {q.question}
+        </p>
+        <span className="text-gray-300 text-sm">{isOpen ? "▲" : "▼"}</span>
+      </div>
+
+      {/* CONTENT */}
+      {isOpen && (
+        <div className="mt-3">
+          <p className="text-gray-300 text-sm mb-1">
+            <strong>Your Answer:</strong> {q.answer}
+          </p>
+
+          <p className="text-green-400 text-md mt-1 mb-1">Score: {q.score} / 10</p>
+
+          <p className="text-gray-400 text-sm">{q.feedback}</p>
+        </div>
+      )}
+    </div>
   );
 };
 
